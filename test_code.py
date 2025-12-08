@@ -15,7 +15,7 @@
 #
 # By: Michael Curtis
 # Date: 8 December 2025
-# Version v2025.11.1
+# Version v2025.11.11
 # README: This script is an unsupported solution provided by Sophos Professional Services
 
 import requests
