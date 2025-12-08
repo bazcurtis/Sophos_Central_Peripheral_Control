@@ -523,7 +523,7 @@ def get_all_computers(sub_estate_token, url, sub_estate_name, alerts_url):
 
 def read_config():
     config = configparser.ConfigParser()
-    config.read('Sophos_Central_Health.config')
+    config.read('Sophos_Central_Peripheral_Control.config')
     # config.read('Sophos_Central_Health.config')
     config.sections()
     client_id = config['DEFAULT']['ClientID']
@@ -532,54 +532,43 @@ def read_config():
         client_secret = getpass.getpass(prompt='Enter Client Secret: ', stream=None)
     report_name = config['REPORT']['ReportName']
     report_file_path = config['REPORT']['ReportFilePath']
-    mac_address = config.getint('EXTRA_FIELDS', 'MAC_Address')
-    versions = config.getint('EXTRA_FIELDS', 'Versions')
-    windows_build_version = config.getint('EXTRA_FIELDS', 'Windows_Build_Version')
-    cloud_servers = config.getint('EXTRA_FIELDS', 'Cloud_Servers')
-    exclude_alerts = config.getint('EXTRA_FIELDS', 'Include_Alerts')
-    full_services_list = config.getint('EXTRA_FIELDS', 'Full_Services_List')
-    split_edb_reports = config.getint('EXTRA_FIELDS', 'Split_EDB_Reports')
-    include_sse_id = config.getint('EXTRA_FIELDS', 'Include_Sub_EstateID')
-    list_machines_with_issues_only = config.getint('EXTRA_FIELDS', 'List_Machines_With_Issues_Only')
-    show_sse_menu = config.getint('EXTRA_FIELDS', 'Show_sse_menu')
-    list_machines_in_group = config['EXTRA_FIELDS']['List_Machines_In_Group']
-    list_machines_in_group = list_machines_in_group.split(',')
-    Show_AAP_Status = config.getint('EXTRA_FIELDS', 'Show_AAP_Status')
+    all_devices = config.getint('EXTRA_FIELDS', 'all_devices')
     # Checks if the last character of the file path contains a \ or / if not add one
-    if report_file_path[-1].isalpha():
-        if os.name != "posix":
-            report_file_path = report_file_path + "\\"
-        else:
-            report_file_path = report_file_path + "/"
-    return (client_id, client_secret, report_name, report_file_path, mac_address, versions, windows_build_version,
-            cloud_servers, exclude_alerts, full_services_list, split_edb_reports, include_sse_id, list_machines_with_issues_only,show_sse_menu, list_machines_in_group,Show_AAP_Status)
+    if not report_file_path.endswith(('\\', '/')):
+        report_file_path = report_file_path + os.sep
+    return (client_id, client_secret, report_name, report_file_path, all_devices)
 
-def test_api_url(sub_estate_token, url, sub_estate_name):
+def get_peripherals(sub_estate_token, url, sub_estate_name):
     global headers
     global start_time
-    # Get all Computers from sub estates
+    # Get all Peripheral from sub estates
     # Add pageSize to url and the view of full
-    pagesize = 500
+    pagesize = 20
+    # Start on Page 1
+    page_count = 1
     # Store the base URL before it is changed to get all the computers
     # Comes in useful for other queries, for example AAP
     base_url = url
     url = f"{url}{'/endpoints?pageSize='}{pagesize}{'&view=full'}"
-    # This is the test URL
-    url_test =  f"{base_url}{'/endpoint/v1/settings/peripheral-control/peripherals'}"
-    headers['X-Tenant-ID'] = sub_estate_token
-    test_request = requests.get(url_test, headers=headers)
-    # Convert to JSON
-    test_request_json = test_request.json()
-    adminId = '75114a2a-c3ec-406b-bcda-77a0f7961bd2'
-    assignmentId = '73757065-7261-646d-696e-5b302d39612d'
-    # https://api-{dataRegion}.central.sophos.com/common/v1/admins/{adminId}/role-assignments/{assignmentId}
-    roles_request_url = f"{base_url}/common/v1/admins/{adminId}/role-assignments/{assignmentId}"
-    role_request = requests.get(roles_request_url, headers=headers)
-    role_request_json = role_request.json()
+    while True:
+        peripherals_url = f"{base_url}{f'/endpoint/v1/settings/peripheral-control/peripherals?page={page_count}&pageTotal=true&pageSize={pagesize}'}"
+        headers['X-Tenant-ID'] = sub_estate_token
+        peripherals_url = requests.get(peripherals_url, headers=headers)
+        peripherals_url_json = peripherals_url.json()
+        total_pages = peripherals_url_json["pages"]["total"]
+        if peripherals_url_json['pages']['total'] != 0:
+            # Process ALL items on the current page
+            print()
+        # Check if there are more pages
+        if page_count >= total_pages:
+            break
+        page_count += 1
+        print(f'{page_count}')
     print()
 
-client_id, client_secret, report_name, report_file_path, mac_address, versions, windows_build_version, cloud_servers, \
-    include_alerts, full_services_list, split_edb_reports, include_sse_id, list_machines_with_issues_only, show_sse_menu, list_machines_in_group,Show_AAP_Status = read_config()
+
+
+client_id, client_secret, report_name, report_file_path, all_devices = read_config()
 token_url = 'https://id.sophos.com/api/v2/oauth2/token'
 headers = get_bearer_token(client_id, client_secret, token_url)
 organization_id, organization_header, organization_type, region_url = get_whoami()
@@ -630,10 +619,10 @@ else:
     # Removes sub estate name from report if the console is a single tenant
     # report_column_names.remove('Sub Estate')
     # report_column_order.remove('Sub Estate')
-    # test_api_url(organization_id,f"{region_url}{'/endpoint/v1'}",
+    # get_peripherals(organization_id,f"{region_url}{'/endpoint/v1'}",
     #                                   organization_type,
     #                                   f"{region_url}{'/common/v1/alerts?pageSize=100'}"
     #                                   )
-    test_api_url(organization_id,region_url,organization_type)
+    get_peripherals(organization_id,region_url,organization_type)
 end_time = time.time()
 print(f"Script run time - {timedelta(seconds=end_time - script_start_time)}")
